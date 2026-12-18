@@ -4,16 +4,17 @@
    VeoConverter — static YouTube → MP3 converter.
 
    Conversion order:
-   1. Local backend (server.py + yt-dlp on your own machine) — used
-      when present; handles videos that free servers are blocked on.
-   2. Free public Cobalt instances — used on the deployed static site
-      and whenever the local backend is unavailable.
+   1. First-party backend (api/convert.py on Vercel, or server.py +
+      yt-dlp locally) — handles videos free servers are blocked on.
+   2. Free public Cobalt instances — fallback whenever the backend
+      fails for a video.
    Either way the downloaded file is verified non-empty before saving.
 ------------------------------------------------------------------ */
 
 const CONFIG = {
-  // Optional local backend endpoint (see server.py). Set to "" to disable.
-  // On the deployed static site this simply fails fast and step 2 is used.
+  // First-party backend endpoint: the Vercel serverless function
+  // (api/convert.py) in production, or server.py when running locally.
+  // Set to "" to disable. Cobalt instances below are the fallback.
   localBackend: "/api/convert",
   // Free public Cobalt instances that allow API use without a key.
   // If one goes down the next is tried automatically.
@@ -25,7 +26,9 @@ const CONFIG = {
   // Optional: paste an api.cobalt.tools key here to use the official
   // API (tried first). Leave empty to use the free instances above.
   apiKey: "",
-  timeouts: { api: 45000, download: 180000 },
+  // backend: Vercel function maxDuration is 60s (+ local server.py is
+  // unbounded, but 75s keeps a hung attempt from blocking fallbacks).
+  timeouts: { api: 45000, download: 180000, backend: 75000 },
 };
 
 // Genuine MP3s are far larger than this; anything under it means the
@@ -248,7 +251,7 @@ async function requestConvertUrl(instance, videoUrl) {
    running (e.g. the deployed static site), so callers fall through. */
 async function convertViaLocalBackend(videoId, onProgress) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), CONFIG.timeouts.download);
+  const timer = setTimeout(() => controller.abort(), CONFIG.timeouts.backend);
   try {
     const res = await fetch(CONFIG.localBackend, {
       method: "POST",
@@ -372,17 +375,22 @@ if (typeof document !== "undefined") {
         run: () => convertViaLocalBackend(videoId, onDownloadProgress),
       });
     }
-    for (const instance of instanceList()) {
-      attempts.push({
-        label: instance.base,
-        run: async () => {
-          const { tunnelUrl, filename } = await requestConvertUrl(instance, videoUrl);
-          setStatus("Downloading your MP3…");
-          setProgress(null);
-          const blob = await downloadBlob(tunnelUrl, onDownloadProgress);
-          return { blob, filename };
-        },
-      });
+    // Two rounds over the Cobalt instances: failures are often transient
+    // (rate limits, a busy instance returning an empty tunnel), and the
+    // second pass re-shuffles which instance is tried first.
+    for (let round = 0; round < 2; round++) {
+      for (const instance of instanceList()) {
+        attempts.push({
+          label: instance.base,
+          run: async () => {
+            const { tunnelUrl, filename } = await requestConvertUrl(instance, videoUrl);
+            setStatus("Downloading your MP3…");
+            setProgress(null);
+            const blob = await downloadBlob(tunnelUrl, onDownloadProgress);
+            return { blob, filename };
+          },
+        });
+      }
     }
 
     let lastError = null;
@@ -418,7 +426,8 @@ if (typeof document !== "undefined") {
     setProgress("hide");
     btnLabel.textContent = "Convert to MP3";
     document.title = "VeoConverter — YouTube to MP3";
-    setStatus("Couldn't convert that video. The service may be busy — please try again in a moment.", "error");
+    const reason = lastError && lastError.message ? " (" + String(lastError.message).slice(0, 90) + ")" : "";
+    setStatus("Couldn't convert that video — YouTube may be blocking this one for online converters. Please try again in a moment." + reason, "error");
     if (lastError) console.warn("VeoConverter: all attempts failed", lastError);
   }
 

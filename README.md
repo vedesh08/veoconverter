@@ -6,6 +6,10 @@ button, one download — no accounts, no format/quality options, no server.
 It is built to be opened from your **Veo app** as an external web page:
 deep links convert automatically and trigger the download with no tap needed.
 
+Conversion runs on a first-party backend first (`POST /api/convert` — a
+Vercel serverless function in production, `server.py` locally), with free
+public Cobalt instances as fallback. See "How conversion works" below.
+
 ## The two ways it is used
 
 ### 1. Normal website — `veoconverter.vercel.app`
@@ -73,16 +77,20 @@ Every push to the connected branch redeploys automatically.
 
 ## How conversion works
 
-There is no backend. The browser:
-
-1. Sends the canonical video URL to a free public
-   [Cobalt](https://github.com/imputnet/cobalt) instance
-   (`POST {"url": …, "downloadMode": "audio", "audioFormat": "mp3"}`).
-2. Cobalt returns a short-lived `tunnel` URL serving a real MP3.
-3. The page downloads that file (with progress) and triggers the save.
-
-Two instances are configured in `app.js` (`CONFIG.instances`) and tried in
-random order; if one is down or rate-limited, the next is used.
+1. The browser asks the first-party backend (`POST /api/convert`):
+   - **On Vercel:** the serverless function in `api/convert.py` (yt-dlp,
+     with `yt-dlp-ejs` + a Node/Deno JS runtime to solve YouTube's
+     challenge; max 60s per conversion).
+   - **Locally:** `server.py` does the same on your own machine
+     (needs Node.js or Deno installed for the JS runtime).
+2. If the backend fails for a video, the browser falls back to free public
+   [Cobalt](https://github.com/imputnet/cobalt) instances
+   (`POST {"url": …, "downloadMode": "audio", "audioFormat": "mp3"}`),
+   which return a short-lived `tunnel` URL serving a real MP3.
+   Two instances are configured in `app.js` (`CONFIG.instances`), tried in
+   random order over two rounds.
+3. Either way the page downloads the file (with progress), verifies it is
+   a non-empty MP3, and triggers the save.
 
 ### If conversion ever stops working
 
@@ -110,14 +118,12 @@ Alternatively, get a free key for the official API at
 
 ## Limitations to know
 
-- Depends on free public Cobalt instances, so a video can occasionally fail
-  when all of them are busy/blocked — the page then asks the user to retry.
-- The page verifies every downloaded file before saving it: if an instance
-  returns an empty conversion (which happens for videos YouTube login-walls
-  for datacenter IPs), it tries the next converter instead of saving a
-  0-byte file. Locally, `server.py` converts from your own machine and
-  handles those videos; on the static Vercel deployment they show the error
-  message instead (converting them there would need the same yt-dlp backend
-  deployed as a serverless function).
+- The first-party backend and the Cobalt fallbacks can all occasionally be
+  blocked by YouTube (login/bot walls, rate limits) for a given video — the
+  page then shows the underlying error and asks the user to retry. Locally,
+  `server.py` converts from your own machine, which handles most of those.
+- The page verifies every downloaded file before saving it: if a converter
+  returns an empty conversion, it tries the next one instead of saving a
+  0-byte file.
 - Output quality/bitrate is fixed by the service (128 kbps MP3) — by design,
   there are no options.

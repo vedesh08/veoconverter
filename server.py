@@ -46,13 +46,25 @@ def ffmpeg_location():
         return None
 
 
-def convert_to_mp3(video_id, fmt="bestaudio/best"):
+def js_runtimes():
+    # Current yt-dlp needs a JS runtime + the yt-dlp-ejs solver package
+    # to solve YouTube's n-parameter challenge, otherwise downloads 403.
+    runtimes = {}
+    if shutil.which("node"):
+        runtimes["node"] = {}
+    if shutil.which("deno"):
+        runtimes["deno"] = {}
+    return runtimes
+
+
+def convert_to_mp3(video_id, fmt="140/bestaudio/best"):
     """Convert with yt-dlp. Returns (mp3_bytes, title). Raises on failure."""
     from yt_dlp import YoutubeDL
 
     with tempfile.TemporaryDirectory(prefix="veo-") as tmp:
         opts = {
             "format": fmt,
+            "js_runtimes": js_runtimes(),
             "postprocessors": [
                 {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "128"}
             ],

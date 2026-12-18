@@ -3,8 +3,9 @@
   "framework": null,
   "buildCommand": null,
   "outputDirectory": ".",
+  "regions": ["bom1"],
   "functions": {
-    "api/convert.py": { "maxDuration": 60 }
+    "api/convert.py": { "maxDuration": 300 }
   },
   "rewrites": [
     { "source": "/((?!api/).*)", "destination": "/index.html" }

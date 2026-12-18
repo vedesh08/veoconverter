@@ -26,9 +26,10 @@ const CONFIG = {
   // Optional: paste an api.cobalt.tools key here to use the official
   // API (tried first). Leave empty to use the free instances above.
   apiKey: "",
-  // backend: Vercel function maxDuration is 60s (+ local server.py is
-  // unbounded, but 75s keeps a hung attempt from blocking fallbacks).
-  timeouts: { api: 45000, download: 180000, backend: 75000 },
+  // backend: the Vercel function allows up to 300s (long tracks take a
+  // while when the first converters fail over); 295s leaves margin
+  // before the browser aborts and falls back to Cobalt instances.
+  timeouts: { api: 45000, download: 180000, backend: 295000 },
 };
 
 // Genuine MP3s are far larger than this; anything under it means the
@@ -261,7 +262,12 @@ async function convertViaLocalBackend(videoId, onProgress) {
     });
     const type = res.headers.get("content-type") || "";
     if (!res.ok || !type.includes("audio")) {
-      throw new Error("no local backend (status " + res.status + ")");
+      let detail = "";
+      try {
+        const err = await res.json();
+        if (err && err.error) detail = ": " + String(err.error).slice(0, 200);
+      } catch (_) {}
+      throw new Error("backend failed (status " + res.status + ")" + detail);
     }
     const filename = filenameFromDisposition(res.headers.get("content-disposition"));
     const blob = await readVerifiedBlob(res, onProgress);

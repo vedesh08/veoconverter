@@ -78,10 +78,16 @@ Every push to the connected branch redeploys automatically.
 ## How conversion works
 
 1. The browser asks the first-party backend (`POST /api/convert`):
-   - **On Vercel:** the serverless function in `api/convert.py` (yt-dlp,
-     with `yt-dlp-ejs` + a Node/Deno JS runtime to solve YouTube's
-     challenge; max 60s per conversion).
-   - **Locally:** `server.py` does the same on your own machine
+   - **On Vercel:** the serverless function in `api/convert.py` converts
+     with the public, no-key [xcasper API](https://ytm.xcasper.tech)
+     (`GET https://ytm.xcasper.tech/api/download/<videoId>` → MP3 bytes
+     with an attachment filename) first — it works from Vercel's
+     datacenter IPs, where YouTube bot-walls yt-dlp. If that fails, the
+     free [Samplecut API](https://samplecut.app/developers)
+     (`POST https://api.samplecut.app/v1/downloads {"url": …, "response": "file"}`)
+     is tried, then yt-dlp (with `yt-dlp-ejs` + Node/Deno). Function
+     max duration: 300s.
+   - **Locally:** `server.py` converts with yt-dlp on your own machine
      (needs Node.js or Deno installed for the JS runtime).
 2. If the backend fails for a video, the browser falls back to free public
    [Cobalt](https://github.com/imputnet/cobalt) instances
@@ -94,14 +100,13 @@ Every push to the connected branch redeploys automatically.
 
 ### If conversion ever stops working
 
-Public instances come and go. To fix it, edit `CONFIG.instances` in `app.js`
-and add API hosts from [cobalt.directory](https://cobalt.directory) that don't
-require a key, or self-host Cobalt (see the Cobalt repo's run-an-instance
-docs) and put your instance's URL there.
-
-Alternatively, get a free key for the official API at
-[cobalt.tools](https://cobalt.tools) and paste it into `CONFIG.apiKey` in
-`app.js` — it is then tried first.
+YouTube blocks downloads from datacenter IPs (Vercel, AWS, etc.) with
+"Sign in to confirm you're not a bot", so `yt-dlp` alone cannot convert
+reliably from a serverless function. The deployed site therefore relies on
+third-party converter APIs: xcasper first, then Samplecut (free tier:
+10 calls per 10 minutes per IP). If either changes or goes down, add
+another converter to `api/convert.py` or your own Cobalt instance to
+`CONFIG.instances` in `app.js`.
 
 ### Files
 
@@ -110,20 +115,21 @@ Alternatively, get a free key for the official API at
 | `index.html` | The whole UI — one input, one button |
 | `style.css` | All styling (no framework) |
 | `app.js` | Link parsing, deep-link detection, conversion + download |
+| `api/convert.py` | Vercel serverless backend: Samplecut first, yt-dlp fallback |
 | `server.py` | Optional local server: static site + yt-dlp conversion backend |
-| `requirements.txt` | Python deps for `server.py` (yt-dlp, ffmpeg binary) |
-| `vercel.json` | Rewrite all paths to `index.html` for deep links |
+| `requirements.txt` | Python deps (yt-dlp, yt-dlp-ejs, ffmpeg binary) |
+| `vercel.json` | Rewrite all paths to `index.html` for deep links + function duration/region |
 | `404.html` | Same fallback for hosts without rewrites (e.g. GitHub Pages) |
 | `favicon.svg` | Play-button icon |
 
 ## Limitations to know
 
-- The first-party backend and the Cobalt fallbacks can all occasionally be
-  blocked by YouTube (login/bot walls, rate limits) for a given video — the
-  page then shows the underlying error and asks the user to retry. Locally,
-  `server.py` converts from your own machine, which handles most of those.
+- Conversions from the deployed site go through public converter APIs
+  (xcasper, then Samplecut); a conversion usually takes 5–25 seconds, and
+  Samplecut can take longer for long tracks. Videos over Samplecut's
+  60-minute cap only convert through xcasper.
 - The page verifies every downloaded file before saving it: if a converter
   returns an empty conversion, it tries the next one instead of saving a
   0-byte file.
-- Output quality/bitrate is fixed by the service (128 kbps MP3) — by design,
+- Output quality/bitrate is fixed by the converter (MP3) — by design,
   there are no options.

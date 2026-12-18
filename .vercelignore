@@ -1,0 +1,5 @@
+server.py
+requirements.txt
+__pycache__
+*.mp3
+.git

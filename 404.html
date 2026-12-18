@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Redirecting… · VeoConverter</title>
+  <!-- Fallback for static hosts without rewrites (e.g. GitHub Pages):
+       forward the deep link to the homepage as ?url=… so app.js
+       detects it and auto-converts. Vercel uses vercel.json instead. -->
+  <script>
+    var target = "/?url=" + encodeURIComponent(location.pathname.replace(/^\//, "") + location.search) + location.hash;
+    location.replace(target);
+  </script>
+</head>
+<body>
+  <p>Redirecting to VeoConverter… <a id="home" href="/">Continue</a></p>
+  <script>document.getElementById("home").href = target;</script>
+</body>
+</html>

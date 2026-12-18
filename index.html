@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VeoConverter — YouTube to MP3</title>
+  <meta name="description" content="Free YouTube to MP3 converter. Paste a link, convert, download. No accounts, no options.">
+  <meta name="theme-color" content="#14101d">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="VeoConverter — YouTube to MP3">
+  <meta property="og:description" content="Paste a link. Convert. Download your MP3.">
+  <meta property="og:site_name" content="VeoConverter">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="glow glow-a" aria-hidden="true"></div>
+  <div class="glow glow-b" aria-hidden="true"></div>
+
+  <main class="shell">
+    <header class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="#fff"/></svg>
+      </span>
+      <span class="wordmark">VeoConverter</span>
+    </header>
+
+    <h1>Paste a link.<br>Get the MP3.</h1>
+    <p class="sub">Free YouTube to MP3 converter. No accounts and no options — paste, convert, download.</p>
+    <p class="with-line">with VeoConverter by FillipCo</p>
+
+    <div class="wave" id="wave" aria-hidden="true"></div>
+
+    <section class="card">
+      <form id="convertForm" novalidate>
+        <label class="visually-hidden" for="linkInput">YouTube link</label>
+        <input id="linkInput" type="url" inputmode="url" autocomplete="off" spellcheck="false"
+               placeholder="Paste a YouTube link…" aria-describedby="statusText">
+        <button id="convertBtn" type="submit">
+          <span class="spinner" id="btnSpinner" aria-hidden="true"></span>
+          <span id="btnLabel">Convert to MP3</span>
+        </button>
+      </form>
+
+      <div class="progress" id="progressWrap" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+
+      <p class="status" id="statusText" role="status" aria-live="polite"></p>
+      <p class="result-name" id="resultName"></p>
+      <button class="text-btn" id="againBtn" type="button" hidden>Convert a different video</button>
+    </section>
+
+    <p class="hint">Opening <span class="mono">veoconverter.vercel.app/&lt;youtube-link&gt;</span> converts automatically — made for the Veo app.</p>
+  </main>
+
+  <footer class="foot">
+    <p>MP3 conversion is handled by free, open-source Cobalt instances. Files download straight to your device.</p>
+    <p>&copy; 2026 FillipCo. All rights reserved | VeoConverter</p>
+    <p>Built with <span class="heart" aria-label="love">❤️</span> by FillipCo</p>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

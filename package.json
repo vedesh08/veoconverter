@@ -1,0 +1,11 @@
+{
+  "name": "veoconverter",
+  "version": "1.0.0",
+  "description": "A tiny static website that converts YouTube videos to MP3. One paste box, one button, one download — no accounts, no format/quality options, no server.",
+  "main": "app.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "type": "commonjs"
+}
